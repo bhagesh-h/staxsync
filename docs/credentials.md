@@ -4,7 +4,7 @@ StaxSync has no server. The website talks straight to **your** GitHub data repos
 
 | # | What | Secret? | Where it goes | Needed for |
 |---|---|---|---|---|
-| 1 | Private GitHub repository for your library data | no | its name (`owner/name`) goes in the website's Connect form | sync |
+| 1 | GitHub repository for your library data (private recommended, public allowed) | no | its name (`owner/name`) goes in the website's Connect form | sync |
 | 2 | Fine-grained GitHub token for that one repository | **yes** | typed into the website's Connect form only | sync |
 | 3 | Vault passphrase | **yes** | typed into the website; never stored anywhere | unlocking on any device |
 | 4 | Google OAuth client ID (Web application; JavaScript origins only) | no | the website's Connect form | PDFs in Google Drive |
@@ -18,7 +18,8 @@ Secrets (2, 3) are only ever typed into the website. Do not paste them into chat
 
 ## 1. Data repository
 
-1. On GitHub: **New repository** → name e.g. `staxsync-library` → **Private** → tick **Add a README** (so the `main` branch exists) → Create.
+1. On GitHub: **New repository** → name e.g. `staxsync-library` → **Private** (recommended) → tick **Add a README** (so the `main` branch exists) → Create.
+   A **public** repository also works: the website warns you once and asks you to confirm. Anyone can then read your paper list, tags, highlights, comments and notes. PDFs (in your Drive), the token and the passphrase stay private either way.
 2. Note the full name, e.g. `your-user/staxsync-library`.
 
 ## 2. Fine-grained token (only for the data repository)

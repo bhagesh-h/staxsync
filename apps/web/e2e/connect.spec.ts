@@ -58,7 +58,7 @@ test.describe("connect and unlock", () => {
     await other.close();
   });
 
-  test("explains a bad token and refuses a public repository", async ({ page }) => {
+  test("explains a bad token; a public repository works after a clear warning", async ({ page }) => {
     const fake = new FakeGitHub();
     await fake.install(page);
     await page.goto("/");
@@ -74,6 +74,10 @@ test.describe("connect and unlock", () => {
     await panel.getByLabel("Repository").fill(publicRepo.repo);
     await panel.getByLabel("GitHub token").fill(publicRepo.token);
     await panel.getByRole("button", { name: "Connect", exact: true }).click();
-    await expect(panel.getByRole("alert")).toContainText("public");
+    await expect(panel.getByRole("alert")).toContainText("anyone can read");
+    expect(await page.evaluate(() => localStorage.getItem("staxsync.vault"))).toBeNull();
+    await panel.getByLabel(`Use the public repository ${publicRepo.repo}`).check();
+    await panel.getByRole("button", { name: "Connect", exact: true }).click();
+    await expect(panel).toContainText(`Library: ${publicRepo.repo}`, { timeout: 30_000 });
   });
 });

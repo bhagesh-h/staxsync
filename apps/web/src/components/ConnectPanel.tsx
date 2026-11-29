@@ -40,6 +40,8 @@ export function ConnectPanel({ vault, secrets, onVault, onSecrets, onClose, chil
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [remember, setRemember] = useState(isRemembered);
+  /** A public repository the user was warned about (they confirm with a checkbox). */
+  const [publicAsk, setPublicAsk] = useState<string | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<Element | null>(document.activeElement);
 
@@ -73,9 +75,10 @@ export function ConnectPanel({ vault, secrets, onVault, onSecrets, onClose, chil
     try {
       setBusy("Checking the repository…");
       const info = await new GitHubClient({ token: githubToken, repo }).getRepo();
-      if (!info.private) {
+      if (!info.private && form.get("public-ok") !== "yes") {
         setBusy(null);
-        return setError("That repository is public. Use a private repository for your library.");
+        setPublicAsk(repo);
+        return setError("This repository is public: anyone can read your paper list, tags, highlights, comments and notes. Your PDFs, token and passphrase stay private. Tick the box below to use it anyway.");
       }
       setBusy("Encrypting…");
       const secretsNew: VaultSecrets = { repo, githubToken, ...(googleClientId ? { googleClientId } : {}) };
@@ -195,6 +198,12 @@ export function ConnectPanel({ vault, secrets, onVault, onSecrets, onClose, chil
               <input className="field" name="confirm" type="password" autoComplete="new-password" required />
             </label>
             <RememberBox remember={remember} setRemember={setRemember} />
+            {publicAsk && (
+              <label className="connect-check">
+                <input type="checkbox" name="public-ok" value="yes" />
+                <span>Use the public repository {publicAsk}</span>
+              </label>
+            )}
             <div className="row">
               <button className="btn" type="submit" disabled={busy !== null}>
                 Connect
