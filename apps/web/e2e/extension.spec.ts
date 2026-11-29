@@ -62,8 +62,10 @@ async function openWebsite(context: BrowserContext, github: FakeGitHub): Promise
   await site.goto(SITE);
   await connect(site, github, { googleClientId: GOOGLE_CLIENT_ID });
   await expect(site.getByTestId("sync-status")).toHaveText(/^Saved/, { timeout: 30_000 });
-  await site.getByTestId("connect-panel").getByRole("button", { name: "Sign in to Google Drive" }).click();
-  await expect(site.getByRole("banner").getByRole("button", { name: /^(Saved|Saving…)$/ })).toBeVisible({ timeout: 30_000 });
+  const panel = site.getByTestId("connect-panel");
+  await panel.getByRole("button", { name: "Sign in to Google Drive" }).click();
+  await expect(panel.getByTestId("drive-section")).toHaveText(/Google Drive: signed in/, { timeout: 30_000 });
+  await panel.getByRole("button", { name: "Close" }).first().click();
   return site;
 }
 

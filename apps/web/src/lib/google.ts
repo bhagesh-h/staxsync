@@ -1,109 +1,166 @@
 /**
- * Google sign-in for Drive, done in the browser with Google's redirect token flow (no client
- * secret, no popup, works on phones). The page goes to Google and comes back with a short-lived
- * access token in the address fragment; it is kept in sessionStorage (this tab only) and is
- * renewed by signing in again, which Google does without asking once you have agreed.
+ * Google sign-in for Drive with Google Identity Services' token model, Google's documented
+ * choice for browser-only apps (no server): Google's own script opens a sign-in window and hands
+ * the access token back by message. The token never appears in the address bar, so it can't leak
+ * through history, logs or other pages. There is no client secret.
  *
- * Scope `drive.file`: StaxSync can only see files it created itself.
+ * (Google's authorization-code flow with PKCE still requires the client secret for web clients,
+ * which would need a server or put the secret in this website.)
+ *
+ * Tokens last about an hour and are kept in sessionStorage (this tab only). Signing in again after
+ * that usually just flashes the window, since you agreed before. Scope `drive.file`: StaxSync can
+ * only see files it created itself.
  */
 
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
-const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
+export const GIS_SCRIPT = "https://accounts.google.com/gsi/client";
 const TOKEN_KEY = "staxsync.google-token";
-const PENDING_KEY = "staxsync.google-pending";
+const CONSENTED_KEY = "staxsync.google-consented";
 
 interface StoredToken {
   accessToken: string;
   expiresAt: number;
 }
 
-function sessionGet(key: string): string | null {
+interface TokenResponse {
+  access_token?: string;
+  expires_in?: number | string;
+  scope?: string;
+  error?: string;
+  error_description?: string;
+}
+
+interface TokenClient {
+  requestAccessToken(overrides?: { prompt?: string }): void;
+}
+
+interface Gis {
+  accounts: {
+    oauth2: {
+      initTokenClient(config: {
+        client_id: string;
+        scope: string;
+        callback: (response: TokenResponse) => void;
+        error_callback?: (error: { type?: string }) => void;
+      }): TokenClient;
+    };
+  };
+}
+
+export type GoogleSignIn = { ok: true } | { ok: false; error: string };
+
+function get(store: () => Storage, key: string): string | null {
   try {
-    return sessionStorage.getItem(key);
+    return store().getItem(key);
   } catch {
     return null;
   }
 }
 
-function sessionSet(key: string, value: string | null): void {
+function set(store: () => Storage, key: string, value: string | null): void {
   try {
-    if (value === null) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, value);
+    if (value === null) store().removeItem(key);
+    else store().setItem(key, value);
   } catch {
-    // Without sessionStorage the token lasts until the next reload.
+    // Without storage the token lasts until the next reload.
   }
 }
 
-/** Must match an "Authorized redirect URI" of the OAuth client exactly. */
-export function redirectUri(): string {
-  return `${window.location.origin}${window.location.pathname}`;
-}
+const session = () => sessionStorage;
+const local = () => localStorage;
 
-export function googleSignInUrl(clientId: string, state: string, silent = false): string {
-  const params = new URLSearchParams({
-    client_id: clientId,
-    redirect_uri: redirectUri(),
-    response_type: "token",
-    scope: DRIVE_SCOPE,
-    include_granted_scopes: "true",
-    state,
+let scriptLoading: Promise<Gis> | null = null;
+
+function loadScript(): Promise<Gis> {
+  scriptLoading ??= new Promise<Gis>((resolve, reject) => {
+    const existing = (globalThis as { google?: Gis }).google;
+    if (existing?.accounts?.oauth2) return resolve(existing);
+    const script = document.createElement("script");
+    script.src = GIS_SCRIPT;
+    script.async = true;
+    script.onload = () => {
+      const g = (globalThis as { google?: Gis }).google;
+      if (g?.accounts?.oauth2) resolve(g);
+      else reject(new Error("Google sign-in didn't load."));
+    };
+    script.onerror = () => reject(new Error("Couldn't load Google sign-in (offline or blocked)."));
+    document.head.appendChild(script);
+  }).catch((e: unknown) => {
+    scriptLoading = null;
+    throw e;
   });
-  if (silent) params.set("prompt", "none");
-  return `${AUTH_URL}?${params.toString()}`;
+  return scriptLoading;
 }
 
-let leaving = false;
+let client: { clientId: string; tokenClient: TokenClient } | null = null;
+let waiting: ((result: GoogleSignIn) => void) | null = null;
 
-/** True while the page is on its way to Google sign-in (unsaved edits are kept in this browser and sync on return). */
-export function isLeavingForSignIn(): boolean {
-  return leaving;
+function finish(result: GoogleSignIn): void {
+  const done = waiting;
+  waiting = null;
+  done?.(result);
 }
-
-/** Leaves the page for Google's sign-in; comes back to the same screen. */
-export function startGoogleSignIn(clientId: string, silent = false): void {
-  leaving = true;
-  const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
-  sessionSet(PENDING_KEY, JSON.stringify({ state, returnHash: window.location.hash || "#/" }));
-  window.location.assign(googleSignInUrl(clientId, state, silent));
-}
-
-export type GoogleRedirect = { ok: true } | { ok: false; error: string };
 
 /**
- * Reads Google's answer from the address fragment (call once at startup, before routing).
- * `null` = this page load isn't a return from Google.
+ * Loads Google's script and prepares the sign-in window ahead of time. Browsers only allow the
+ * window when it opens straight from a tap or click, so this must have finished before then.
  */
-export function takeGoogleRedirect(): GoogleRedirect | null {
-  const hash = window.location.hash.replace(/^#/, "");
-  if (!/(^|&)(access_token|error)=/.test(hash)) return null;
-  const params = new URLSearchParams(hash);
-  let pending: { state?: string; returnHash?: string } = {};
-  try {
-    pending = JSON.parse(sessionGet(PENDING_KEY) ?? "{}") as typeof pending;
-  } catch {
-    // Treated as a state mismatch below.
-  }
-  sessionSet(PENDING_KEY, null);
-  const back = typeof pending.returnHash === "string" && pending.returnHash.startsWith("#/") ? pending.returnHash : "#/";
-  // Take the token out of the address bar (and history) right away.
-  history.replaceState(null, "", `${window.location.pathname}${window.location.search}${back}`);
+export async function prepareGoogleSignIn(clientId: string): Promise<void> {
+  if (client?.clientId === clientId) return;
+  const gis = await loadScript();
+  const tokenClient = gis.accounts.oauth2.initTokenClient({
+    client_id: clientId,
+    scope: DRIVE_SCOPE,
+    callback: (r) => {
+      if (r.error || !r.access_token) {
+        return finish({ ok: false, error: r.error === "access_denied" ? "Google Drive access was not allowed." : `Google sign-in failed (${r.error ?? "no token"}).` });
+      }
+      if (r.scope && !r.scope.split(" ").includes(DRIVE_SCOPE)) return finish({ ok: false, error: "Google Drive access was not allowed." });
+      const expiresIn = Number(r.expires_in ?? 3600);
+      const stored: StoredToken = { accessToken: r.access_token, expiresAt: Date.now() + Math.max(60, expiresIn) * 1000 };
+      set(session, TOKEN_KEY, JSON.stringify(stored));
+      set(local, CONSENTED_KEY, "1");
+      finish({ ok: true });
+    },
+    error_callback: (e) => {
+      finish({
+        ok: false,
+        error:
+          e.type === "popup_failed_to_open"
+            ? "The browser blocked the Google sign-in window. Allow pop-ups for this site, then try again."
+            : e.type === "popup_closed"
+              ? "Google sign-in was closed before it finished."
+              : "Google sign-in failed.",
+      });
+    },
+  });
+  client = { clientId, tokenClient };
+}
 
-  if (!pending.state || params.get("state") !== pending.state) return { ok: false, error: "Google sign-in didn't match this tab. Try again." };
-  const error = params.get("error");
-  if (error) return { ok: false, error: error === "access_denied" ? "Google Drive access was not allowed." : `Google sign-in failed (${error}).` };
-  const accessToken = params.get("access_token");
-  const expiresIn = Number(params.get("expires_in") ?? "3600");
-  if (!accessToken) return { ok: false, error: "Google sign-in returned no token." };
-  if (!(params.get("scope") ?? DRIVE_SCOPE).includes(DRIVE_SCOPE)) return { ok: false, error: "Google Drive access was not allowed." };
-  const stored: StoredToken = { accessToken, expiresAt: Date.now() + Math.max(60, expiresIn) * 1000 };
-  sessionSet(TOKEN_KEY, JSON.stringify(stored));
-  return { ok: true };
+/** Opens Google's sign-in window. Call it directly from a click or tap handler. */
+export async function signInToGoogle(clientId: string): Promise<GoogleSignIn> {
+  if (client?.clientId !== clientId) {
+    // Not loaded yet: browsers keep a tap "fresh" for a few seconds, so loading first usually works.
+    try {
+      await prepareGoogleSignIn(clientId);
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : "Couldn't load Google sign-in." };
+    }
+  }
+  if (!client) return { ok: false, error: "Couldn't load Google sign-in." };
+  finish({ ok: false, error: "Google sign-in was started again." });
+  const result = new Promise<GoogleSignIn>((resolve) => {
+    waiting = resolve;
+  });
+  // After the first agreement, Google can return a token without asking again.
+  client.tokenClient.requestAccessToken(get(local, CONSENTED_KEY) ? { prompt: "" } : {});
+  return result;
 }
 
 /** A token with at least a minute left, or null (sign in again). */
 export function googleToken(): string | null {
   try {
-    const t = JSON.parse(sessionGet(TOKEN_KEY) ?? "null") as StoredToken | null;
+    const t = JSON.parse(get(session, TOKEN_KEY) ?? "null") as StoredToken | null;
     return t && typeof t.accessToken === "string" && t.expiresAt - 60_000 > Date.now() ? t.accessToken : null;
   } catch {
     return null;
@@ -111,5 +168,5 @@ export function googleToken(): string | null {
 }
 
 export function forgetGoogleToken(): void {
-  sessionSet(TOKEN_KEY, null);
+  set(session, TOKEN_KEY, null);
 }

@@ -61,9 +61,9 @@ Put the PDFs you want to read in a `test/` folder at the repository root (it is 
 - Reading position is not synced yet.
 
 **PDFs (Google Drive)**
-- Add your Google client ID when you connect (or later with **Change settings**), then **Sign in to Google Drive**. The page goes to Google and comes back; no password or secret is stored.
+- Add your Google client ID when you connect (or later with **Change settings**), then **Sign in to Google Drive**. A small Google window opens; the access token comes back to the page directly (never in the address bar). No password or secret is stored. Allow pop-ups for the site if the browser asks.
 - **Upload PDFs to Drive** copies the PDFs from your local folder to `StaxSync/papers/` in your Drive, named like `2022 - Uddin - Clonal hematopoiesis….pdf`. The paper record in GitHub notes the Drive file, so every device can open it. Running it again does not upload twice.
-- On a device without the local folder, papers open straight from Drive. If the Google sign-in has run out (after about an hour), the reader shows a **Sign in to Google Drive** button.
+- On a device without the local folder, papers open straight from Drive. If the Google sign-in has run out (after about an hour), the reader shows a **Sign in to Google Drive** button and opens the PDF right after.
 - StaxSync only sees files it created in your Drive (`drive.file` access).
 
 **Capture (Chrome extension)**

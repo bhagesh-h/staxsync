@@ -7,7 +7,7 @@ import { Reader } from "./components/Reader";
 import { CommandRegistry } from "./lib/commands";
 import { DriveClient, DriveError } from "./lib/drive";
 import { papersToUpload, uploadPdfs } from "./lib/drive-upload";
-import { forgetGoogleToken, googleToken, startGoogleSignIn, type GoogleRedirect } from "./lib/google";
+import { forgetGoogleToken, googleToken, prepareGoogleSignIn, signInToGoogle } from "./lib/google";
 import { fetchPublishedVault, loadSession, loadStoredVault, storeVault } from "./lib/connection";
 import { useCapture } from "./lib/use-capture";
 import { syncLabel, useSync } from "./lib/use-sync";
@@ -37,7 +37,7 @@ function initialTheme(): "light" | "dark" {
   return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-export function App({ googleReturn = null }: { googleReturn?: GoogleRedirect | null }) {
+export function App() {
   const registry = useMemo(() => new CommandRegistry(), []);
   const [route, setRoute] = useState<Route>(parseHash);
   const [library, setLibraryState] = useState<LibraryDoc>(loadLibrary);
@@ -47,9 +47,9 @@ export function App({ googleReturn = null }: { googleReturn?: GoogleRedirect | n
   const [linkVault] = useState(takeVaultFromHash);
   const [vault, setVault] = useState<VaultFile | null>(() => linkVault ?? loadStoredVault());
   const [secrets, setSecrets] = useState<VaultSecrets | null>(() => (linkVault ? null : loadSession()));
-  const [connectOpen, setConnectOpen] = useState(linkVault !== null || googleReturn?.ok === false);
+  const [connectOpen, setConnectOpen] = useState(linkVault !== null);
   const [googleSignedIn, setGoogleSignedIn] = useState(() => googleToken() !== null);
-  const [driveNote, setDriveNote] = useState<string | null>(googleReturn && !googleReturn.ok ? googleReturn.error : null);
+  const [driveNote, setDriveNote] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
   // Tokens last about an hour; notice when this one has run out.
@@ -132,9 +132,24 @@ export function App({ googleReturn = null }: { googleReturn?: GoogleRedirect | n
   const { status: syncStatus, syncNow } = useSync(secrets, reloadLibrary);
 
   const clientId = secrets?.googleClientId;
-  const signInGoogle = useCallback(() => {
-    if (clientId) startGoogleSignIn(clientId);
+  // Load Google's sign-in script ahead of time: the window may only open straight from a click.
+  useEffect(() => {
+    if (clientId) void prepareGoogleSignIn(clientId).catch((e: unknown) => setDriveNote(e instanceof Error ? e.message : "Couldn't load Google sign-in."));
   }, [clientId]);
+
+  const signInGoogle = useCallback(() => {
+    if (!clientId) return;
+    void signInToGoogle(clientId).then((r) => {
+      setGoogleSignedIn(googleToken() !== null);
+      if (r.ok) {
+        setDriveNote(null);
+        announce("Signed in to Google Drive");
+      } else {
+        setDriveNote(r.error);
+        setConnectOpen(true);
+      }
+    });
+  }, [clientId, announce]);
 
   const uploadToDrive = useCallback(async () => {
     const token = googleToken();

@@ -81,6 +81,15 @@ function download(name: string, text: string, type: string): void {
 export function Reader({ paper, setLibrary }: Props) {
   const { announce, theme, toggleTheme, connection } = useApp();
   const [needsGoogle, setNeedsGoogle] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  // Signed in to Google after a PDF needed it: open it now.
+  useEffect(() => {
+    if (needsGoogle && connection.google.signedIn) {
+      setNeedsGoogle(false);
+      setStatus("loading");
+      setLoadAttempt((n) => n + 1);
+    }
+  }, [needsGoogle, connection.google.signedIn]);
   const initial = useMemo(() => loadPaper(paper.id), [paper.id]);
   const title = paper.meta?.title ?? paper.file;
 
@@ -518,7 +527,7 @@ export function Reader({ paper, setLibrary }: Props) {
       pdfViewerRef.current = null;
       void task?.destroy();
     };
-  }, [paper.file]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [paper.file, loadAttempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- pointer input: mouse, touch, stylus ------------------------------------------
 

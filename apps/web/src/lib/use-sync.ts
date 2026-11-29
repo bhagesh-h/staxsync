@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { GitHubClient } from "./github";
-import { isLeavingForSignIn } from "./google";
 import { fromRepoFiles, toRepoFiles } from "./repo-files";
 import { loadLibrary, loadPaper, onLocalChange, saveLibrary, savePaper } from "./storage";
 import { SyncEngine, type SyncStatus } from "./sync";
@@ -100,7 +99,7 @@ export function useSync(secrets: VaultSecrets | null, onLibrary: () => void): { 
     };
     const onFocus = () => run();
     const onBeforeUnload = (ev: BeforeUnloadEvent) => {
-      if (e.pending() > 0 && !isLeavingForSignIn()) {
+      if (e.pending() > 0) {
         ev.preventDefault();
         void e.sync();
       }

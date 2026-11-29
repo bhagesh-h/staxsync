@@ -1,14 +1,12 @@
 import type { BrowserContext, Page, Route } from "@playwright/test";
 
 /**
- * Google sign-in and Drive v3, in memory, behind page.route. The sign-in page sends the browser
- * straight back with a token (like Google does after you agreed once). Drive keeps folders and
+ * Google sign-in and Drive v3, in memory, behind page.route. Drive keeps folders and
  * PDFs, answers the searches StaxSync makes, and only serves files to the right token.
  */
 
 export const GOOGLE_CLIENT_ID = "123-test.apps.googleusercontent.com";
 const TOKEN = "fake-google-token";
-const SCOPE = "https://www.googleapis.com/auth/drive.file";
 
 interface DriveFile {
   id: string;
@@ -34,15 +32,20 @@ export class FakeGoogle {
     await target.route("https://www.googleapis.com/**", (route) => this.drive(route));
   }
 
+  /**
+   * Google's sign-in script, replaced by one that answers like Google does once you have agreed:
+   * the token arrives through the callback (no popup in tests, nothing in the address bar).
+   */
   private async signIn(route: Route): Promise<void> {
-    const url = new URL(route.request().url());
-    const p = url.searchParams;
-    if (p.get("client_id") !== GOOGLE_CLIENT_ID || p.get("response_type") !== "token") {
-      return route.fulfill({ status: 400, body: "bad request" });
-    }
+    if (new URL(route.request().url()).pathname !== "/gsi/client") return route.fulfill({ status: 404, body: "" });
     this.signIns++;
-    const back = `${p.get("redirect_uri")}#access_token=${TOKEN}&token_type=Bearer&expires_in=3599&scope=${encodeURIComponent(SCOPE)}&state=${encodeURIComponent(p.get("state") ?? "")}`;
-    await route.fulfill({ status: 200, contentType: "text/html", body: `<script>location.replace(${JSON.stringify(back)})</script>` });
+    const script = `window.google = { accounts: { oauth2: { initTokenClient(cfg) {
+      return { requestAccessToken() { setTimeout(() => {
+        if (cfg.client_id !== ${JSON.stringify(GOOGLE_CLIENT_ID)}) { cfg.error_callback && cfg.error_callback({ type: "unknown" }); return; }
+        cfg.callback({ access_token: ${JSON.stringify(TOKEN)}, token_type: "Bearer", expires_in: 3599, scope: cfg.scope });
+      }, 20); } };
+    } } } };`;
+    await route.fulfill({ status: 200, contentType: "text/javascript", body: script });
   }
 
   private async drive(route: Route): Promise<void> {

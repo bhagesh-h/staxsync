@@ -7,7 +7,7 @@ StaxSync has no server. The website talks straight to **your** GitHub data repos
 | 1 | Private GitHub repository for your library data | no | its name (`owner/name`) goes in the website's Connect form | sync |
 | 2 | Fine-grained GitHub token for that one repository | **yes** | typed into the website's Connect form only | sync |
 | 3 | Vault passphrase | **yes** | typed into the website; never stored anywhere | unlocking on any device |
-| 4 | Google OAuth client ID (Web application) | no | the website's Connect form | PDFs in Google Drive |
+| 4 | Google OAuth client ID (Web application; JavaScript origins only) | no | the website's Connect form | PDFs in Google Drive |
 | 5 | Google account added as a test user | no | Google Cloud console | PDFs in Google Drive |
 | 6 | GitHub Pages turned on for this repository | no | repository settings | the public website address |
 | 7 | Email for Crossref / Unpaywall "polite pool" (optional) | no | website settings, passed to the extension | faster metadata lookups |
@@ -49,8 +49,12 @@ In the [Google Cloud console](https://console.cloud.google.com/):
 4. **Data access → Add scope** `https://www.googleapis.com/auth/drive.file`. The website can only see files it created itself, never the rest of your Drive.
 5. **Clients → Create client → Web application**:
    - **Authorized JavaScript origins**: `https://bhagesh-h.github.io` and `http://localhost:5173`
-   - **Authorized redirect URIs**: `https://bhagesh-h.github.io/staxsync/` and `http://localhost:5173/`
-6. Copy the **Client ID** (`…apps.googleusercontent.com`). There is **no client secret** to copy: the website uses Google's browser sign-in (redirect token flow), which doesn't use one.
+   - **Authorized redirect URIs**: none needed.
+6. Copy the **Client ID** (`…apps.googleusercontent.com`). You don't need the client secret.
+
+How sign-in works: the website uses Google's own sign-in script ("token model", Google's choice for websites without a server). A small Google window opens, you agree once, and the token comes back to the page directly, never through the address bar. Allow pop-ups for the StaxSync site if your browser asks.
+
+Why not "authorization code with PKCE", which Google's console recommends? For web clients Google still requires the client secret when exchanging the code, so it needs a server to keep that secret. StaxSync has no server.
 
 ## 6. GitHub Pages
 

@@ -11,9 +11,9 @@ async function connectWithDrive(page: Page, github: FakeGitHub) {
   await expect(page.getByTestId("sync-status")).toHaveText(/^Saved/, { timeout: 30_000 });
   await expect(panel.getByTestId("drive-section")).toContainText("not signed in");
   await panel.getByRole("button", { name: "Sign in to Google Drive" }).click();
-  // Back from Google: still unlocked, token taken out of the address bar.
-  await expect(page.getByRole("banner").getByRole("button", { name: /^(Saved|Saving…)$/ })).toBeVisible({ timeout: 30_000 });
-  expect(page.url()).not.toContain("access_token");
+  // Signed in without leaving the page; the token never appears in the address.
+  await expect(panel.getByTestId("drive-section")).toHaveText(/Google Drive: signed in/, { timeout: 30_000 });
+  expect(page.url()).not.toContain("token");
 }
 
 test.describe("Google Drive", () => {
@@ -27,9 +27,7 @@ test.describe("Google Drive", () => {
     await expect(page.getByRole("link", { name: CHIP_PAPER })).toBeVisible();
     await connectWithDrive(page, github);
 
-    await page.getByRole("banner").getByRole("button", { name: /^(Saved|Saving…)$/ }).click();
     const panel = page.getByTestId("connect-panel");
-    await expect(panel.getByTestId("drive-section")).toContainText("signed in");
     await panel.getByRole("button", { name: "Upload PDFs to Drive" }).click();
     await expect(panel.getByTestId("drive-note")).toHaveText("Uploaded 2 PDFs to Google Drive.", { timeout: 30_000 });
 
@@ -67,4 +65,22 @@ test.describe("Google Drive", () => {
     expect(pageB.url()).toContain(`#/paper/${CHIP_ID}`);
     await other.close();
   });
+});
+
+test("a blocked Google sign-in window is explained", async ({ page }) => {
+  const github = new FakeGitHub();
+  await github.install(page);
+  await page.route("https://accounts.google.com/gsi/client", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `window.google = { accounts: { oauth2: { initTokenClient(cfg) { return { requestAccessToken() { setTimeout(() => cfg.error_callback({ type: "popup_failed_to_open" }), 20); } }; } } } };`,
+    }),
+  );
+  await page.goto("/");
+  await connect(page, github, { googleClientId: GOOGLE_CLIENT_ID });
+  const panel = page.getByTestId("connect-panel");
+  await expect(page.getByTestId("sync-status")).toHaveText(/^Saved/, { timeout: 30_000 });
+  await panel.getByRole("button", { name: "Sign in to Google Drive" }).click();
+  await expect(panel.getByTestId("drive-note")).toHaveText(/blocked the Google sign-in window/);
+  await expect(panel.getByTestId("drive-section")).toContainText("not signed in");
 });
