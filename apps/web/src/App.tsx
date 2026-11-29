@@ -1,12 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AppContext, type AppServices } from "./app-context";
+import { AppContext, type AppServices, type Connection } from "./app-context";
 import { CommandPalette } from "./components/CommandPalette";
+import { ConnectPanel } from "./components/ConnectPanel";
 import { Library } from "./components/Library";
 import { Reader } from "./components/Reader";
 import { CommandRegistry } from "./lib/commands";
+import { fetchPublishedVault, loadSession, loadStoredVault, storeVault } from "./lib/connection";
+import { vaultFromParam, type VaultFile, type VaultSecrets } from "./lib/vault";
 import { loadLibrary, loadPreference, saveLibrary, savePreference, type LibraryDoc } from "./lib/storage";
 
 type Route = { name: "library" } | { name: "paper"; id: string };
+
+/** `#/connect?vault=…` (an unlock link): keep the vault, then show the library with the Unlock panel. */
+function takeVaultFromHash(): VaultFile | null {
+  const m = /^#\/connect\?(?:.*&)?vault=([A-Za-z0-9_-]+)/.exec(window.location.hash);
+  if (!m?.[1]) return null;
+  const vault = vaultFromParam(m[1]);
+  history.replaceState(null, "", `${window.location.pathname}${window.location.search}#/`);
+  if (vault) storeVault(vault);
+  return vault;
+}
 
 function parseHash(): Route {
   const m = /^#\/paper\/([^/?#]+)/.exec(window.location.hash);
@@ -26,6 +39,22 @@ export function App() {
   const [theme, setTheme] = useState<"light" | "dark">(initialTheme);
   const [message, setMessage] = useState("");
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [linkVault] = useState(takeVaultFromHash);
+  const [vault, setVault] = useState<VaultFile | null>(() => linkVault ?? loadStoredVault());
+  const [secrets, setSecrets] = useState<VaultSecrets | null>(() => (linkVault ? null : loadSession()));
+  const [connectOpen, setConnectOpen] = useState(linkVault !== null);
+
+  // A vault.json published with the website lets a new device unlock with just the passphrase.
+  useEffect(() => {
+    if (vault) return;
+    let cancelled = false;
+    void fetchPublishedVault().then((v) => {
+      if (v && !cancelled) setVault((cur) => cur ?? v);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [vault]);
 
   useEffect(() => {
     const onHash = () => setRoute(parseHash());
@@ -60,6 +89,7 @@ export function App() {
         { id: "app_palette_open", title: "Show all commands", keys: ["mod+k"], global: true, run: () => setPaletteOpen(true) },
         { id: "app_theme_toggle", title: "Switch light / dark theme", run: toggleTheme },
         { id: "app_library_open", title: "Go to library", run: () => (window.location.hash = "#/") },
+        { id: "app_connection_open", title: "Connect, unlock or lock the library", run: () => setConnectOpen(true) },
       ]),
     [registry, toggleTheme],
   );
@@ -77,7 +107,17 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [registry]);
 
-  const services: AppServices = useMemo(() => ({ registry, announce, theme, toggleTheme }), [registry, announce, theme, toggleTheme]);
+  const connection: Connection = useMemo(() => {
+    const open = () => setConnectOpen(true);
+    if (secrets) return { state: "unlocked", repo: secrets.repo, label: "Connected", open };
+    if (vault) return { state: "locked", label: "Unlock", open };
+    return { state: "none", label: "Connect", open };
+  }, [secrets, vault]);
+
+  const services: AppServices = useMemo(
+    () => ({ registry, announce, theme, toggleTheme, connection }),
+    [registry, announce, theme, toggleTheme, connection],
+  );
   const paper = route.name === "paper" ? library.papers[route.id] : undefined;
 
   return (
@@ -88,6 +128,7 @@ export function App() {
         <Library library={library} setLibrary={setLibrary} missingPaper={route.name === "paper"} />
       )}
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
+      {connectOpen && <ConnectPanel vault={vault} secrets={secrets} onVault={setVault} onSecrets={setSecrets} onClose={() => setConnectOpen(false)} />}
       <div className="visually-hidden" aria-live="polite" role="status">
         {message}
       </div>

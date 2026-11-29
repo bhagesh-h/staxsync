@@ -47,6 +47,11 @@ Put the PDFs you want to read in a `test/` folder at the repository root (it is 
 - Light and dark paper themes with a subtle grain, the Ubuntu font at one size throughout (only the StaxSync wordmark is larger), orange buttons, plain-word labels, no heavy black boxes, no animations. Works on phones, tablets and desktops.
 - The DOI shows next to the title in the reader (on wide screens) and links to doi.org.
 
+**Connect (GitHub)**
+- **Connect** in the library header: enter your private data repository, a GitHub token and a passphrase ([what to create](docs/credentials.md)). The website checks the repository, then keeps the token encrypted with your passphrase (Argon2id + AES-GCM). The passphrase is never stored.
+- **Lock** forgets the token on this device; **Unlock** asks for the passphrase again. **Remember this device** skips the passphrase until you lock.
+- **Copy unlock link** or **Download vault.json** to unlock on another device with the same passphrase.
+
 **Keyboard**: `W` `S` or `↑` `↓` scroll, `A` `D` or `←` `→` previous/next page, `H` highlight, `1`–`4` red/green/blue/yellow highlight, `U` underline, `C` comment, `V` select, `R` area, `N` note, `P` pen, `E` eraser, `Ctrl/⌘ Z` undo, `Ctrl/⌘ Shift Z` redo, `Ctrl/⌘ F` find, `F` read mode, `L` annotations, `O` outline, `+` `−` `0` zoom, `Delete` remove the selected annotation, `Esc` close. `Ctrl/⌘ K` lists every command.
 
 ## Develop and test

@@ -57,7 +57,7 @@ function authorsLine(p: PaperRecord): string {
 }
 
 export function Library({ library, setLibrary, missingPaper }: Props) {
-  const { announce, theme, toggleTheme } = useApp();
+  const { announce, theme, toggleTheme, connection } = useApp();
   const [filter, setFilter] = useState<LibraryFilter>(emptyFilter);
   const [sort, setSort] = useState<SortKey>(() => (loadPreference("sort") as SortKey | null) ?? "added");
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -202,6 +202,9 @@ export function Library({ library, setLibrary, missingPaper }: Props) {
           ))}
         </select>
         <span className="spacer" />
+        <button className="btn" onClick={connection.open} title={connection.repo ? `Library: ${connection.repo}` : undefined}>
+          {connection.label}
+        </button>
         <button className="btn" onClick={toggleTheme}>
           {theme === "dark" ? "Light" : "Dark"}
         </button>

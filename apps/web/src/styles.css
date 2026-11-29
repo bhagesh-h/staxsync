@@ -1072,3 +1072,41 @@ textarea.field {
   justify-content: space-between;
   text-align: left;
 }
+
+/* Connect panel ---------------------------------------------------------------------------- */
+
+.mono {
+  font-family: var(--mono);
+}
+
+.connect-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.connect-form > label:not(.connect-check) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.connect-form p {
+  margin: 0;
+}
+
+.connect-check {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.connect-error {
+  margin: 0;
+  color: var(--accent);
+}
+
+.connect-panel {
+  max-height: calc(100dvh - 12vh - 16px);
+  overflow: auto;
+}

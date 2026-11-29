@@ -7,6 +7,16 @@ export interface AppServices {
   announce: (message: string) => void;
   theme: "light" | "dark";
   toggleTheme: () => void;
+  connection: Connection;
+}
+
+export interface Connection {
+  /** none = not set up on this device; locked = vault here, passphrase needed; unlocked = credentials available. */
+  state: "none" | "locked" | "unlocked";
+  repo?: string;
+  /** One short word or phrase for the header button. */
+  label: string;
+  open: () => void;
 }
 
 export const AppContext = createContext<AppServices | null>(null);
