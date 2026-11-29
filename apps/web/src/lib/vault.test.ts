@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gitBlobSha } from "./github";
+import { GitHubClient, gitBlobSha } from "./github";
 import { isVaultFile, openVault, parseVault, passphraseProblem, sealVault, vaultFromParam, vaultToParam, type KdfParams } from "./vault";
 
 // Cheap parameters keep the tests fast; the format and code path are the same as the default.
@@ -49,5 +49,21 @@ describe("git blob ids", () => {
   it("match git's own (`printf 'hello\\n' | git hash-object --stdin`)", async () => {
     expect(await gitBlobSha("hello\n")).toBe("ce013625030ba8dba906f756967f9e9ca394464a");
     expect(await gitBlobSha("")).toBe("e69de29bb2d1d6434b8b29ae775ad8c2e48c5391");
+  });
+});
+
+describe("GitHub client", () => {
+  it("sends the ETag and treats 304 as unchanged; an empty repository has no head", async () => {
+    const seen: (string | null)[] = [];
+    const answers = [new Response(null, { status: 304 }), new Response("{}", { status: 409 }), new Response('{"object":{"sha":"abc"}}', { status: 200, headers: { ETag: '"e2"' } })];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      seen.push(new Headers(init.headers).get("If-None-Match"));
+      return answers.shift()!;
+    }) as unknown as typeof fetch;
+    const gh = new GitHubClient({ token: "t", repo: "me/lib", fetchImpl });
+    expect(await gh.getHead("main", '"e1"')).toEqual({ status: "unchanged" });
+    expect(await gh.getHead("main")).toEqual({ status: "ok", sha: null });
+    expect(await gh.getHead("main")).toEqual({ status: "ok", sha: "abc", etag: '"e2"' });
+    expect(seen).toEqual(['"e1"', null, null]);
   });
 });

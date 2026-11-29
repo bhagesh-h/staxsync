@@ -76,9 +76,21 @@ function load<T>(key: string, version: number, validate: (d: unknown) => d is T,
   }
 }
 
+const listeners = new Set<() => void>();
+
+/** Called after any library or paper data actually changed in this browser (sync uses it). */
+export function onLocalChange(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
 function save(key: string, value: unknown): boolean {
   if (readOnlyKeys.has(key)) return false;
-  return setRaw(key, JSON.stringify(value));
+  const raw = JSON.stringify(value);
+  if (getRaw(key) === raw) return true;
+  const ok = setRaw(key, raw);
+  if (ok) for (const fn of listeners) fn();
+  return ok;
 }
 
 export const LIBRARY_KEY = "library";

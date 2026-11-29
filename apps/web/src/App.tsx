@@ -6,6 +6,7 @@ import { Library } from "./components/Library";
 import { Reader } from "./components/Reader";
 import { CommandRegistry } from "./lib/commands";
 import { fetchPublishedVault, loadSession, loadStoredVault, storeVault } from "./lib/connection";
+import { syncLabel, useSync } from "./lib/use-sync";
 import { vaultFromParam, type VaultFile, type VaultSecrets } from "./lib/vault";
 import { loadLibrary, loadPreference, saveLibrary, savePreference, type LibraryDoc } from "./lib/storage";
 
@@ -107,12 +108,15 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [registry]);
 
+  const reloadLibrary = useCallback(() => setLibraryState(loadLibrary()), []);
+  const { status: syncStatus, syncNow } = useSync(secrets, reloadLibrary);
+
   const connection: Connection = useMemo(() => {
     const open = () => setConnectOpen(true);
-    if (secrets) return { state: "unlocked", repo: secrets.repo, label: "Connected", open };
+    if (secrets) return { state: "unlocked", repo: secrets.repo, label: syncLabel(syncStatus), open };
     if (vault) return { state: "locked", label: "Unlock", open };
     return { state: "none", label: "Connect", open };
-  }, [secrets, vault]);
+  }, [secrets, vault, syncStatus]);
 
   const services: AppServices = useMemo(
     () => ({ registry, announce, theme, toggleTheme, connection }),
@@ -128,7 +132,20 @@ export function App() {
         <Library library={library} setLibrary={setLibrary} missingPaper={route.name === "paper"} />
       )}
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
-      {connectOpen && <ConnectPanel vault={vault} secrets={secrets} onVault={setVault} onSecrets={setSecrets} onClose={() => setConnectOpen(false)} />}
+      {connectOpen && (
+        <ConnectPanel vault={vault} secrets={secrets} onVault={setVault} onSecrets={setSecrets} onClose={() => setConnectOpen(false)}>
+          <p role="status" data-testid="sync-status">
+            {syncLabel(syncStatus)}
+            {syncStatus?.lastSyncedAt ? ` · checked ${new Date(syncStatus.lastSyncedAt).toLocaleTimeString()}` : ""}
+            {syncStatus?.message ? ` · ${syncStatus.message}` : ""}
+          </p>
+          <div className="row">
+            <button className="btn" type="button" onClick={syncNow}>
+              Sync now
+            </button>
+          </div>
+        </ConnectPanel>
+      )}
       <div className="visually-hidden" aria-live="polite" role="status">
         {message}
       </div>

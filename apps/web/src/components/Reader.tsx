@@ -9,6 +9,7 @@ import { History } from "../lib/history";
 import { newId } from "../lib/ids";
 import { annotationsToMarkdown, kindLabel } from "../lib/markdown";
 import { loadPaper, loadPreference, savePaper, savePreference, type LibraryDoc } from "../lib/storage";
+import { FLUSH_EVENT, REMOTE_EVENT } from "../lib/use-sync";
 import type { Annotation, AnnotationKind, HighlightColor, InkPoint, InputKind, PaperRecord, ReadingPosition } from "../lib/types";
 import { metaFromPdf } from "../pdf/metadata";
 import { drawOverlay, type Preview } from "../pdf/overlay";
@@ -135,6 +136,7 @@ export function Reader({ paper, setLibrary }: Props) {
   const lastInputRef = useRef<InputKind>("mouse");
   const savedRangeRef = useRef<Range | null>(null);
   const persistTimer = useRef<number | undefined>(undefined);
+  const drawAllRef = useRef<() => void>(() => undefined);
 
   fingerDrawsRef.current = fingerDraws;
 
@@ -142,6 +144,7 @@ export function Reader({ paper, setLibrary }: Props) {
 
   const persist = useCallback(() => {
     window.clearTimeout(persistTimer.current);
+    persistTimer.current = undefined;
     const ok = savePaper({ version: 1, paperId: paper.id, annotations: annRef.current, note: noteRef.current, position: positionRef.current });
     setSaveFailed(!ok);
   }, [paper.id]);
@@ -159,6 +162,33 @@ export function Reader({ paper, setLibrary }: Props) {
       persist();
     };
   }, [persist]);
+
+  // Sync: save before it reads local data; take in merged changes from other devices.
+  useEffect(() => {
+    const flush = () => {
+      if (persistTimer.current !== undefined) persist();
+    };
+    const onRemote = (e: Event) => {
+      const ids = (e as CustomEvent<string[]>).detail;
+      if (!Array.isArray(ids) || !ids.includes(paper.id)) return;
+      const doc = loadPaper(paper.id);
+      annRef.current = doc.annotations;
+      setAnnotationsState(doc.annotations);
+      noteRef.current = doc.note;
+      setNoteState(doc.note);
+      // Undo steps refer to the old state; dropping them avoids undoing another device's edit.
+      historyRef.current.clear();
+      setHistoryTick((t) => t + 1);
+      if (selectedRef.current && !doc.annotations.some((a) => a.id === selectedRef.current)) setSelected(null);
+      drawAllRef.current();
+    };
+    window.addEventListener(FLUSH_EVENT, flush);
+    window.addEventListener(REMOTE_EVENT, onRemote);
+    return () => {
+      window.removeEventListener(FLUSH_EVENT, flush);
+      window.removeEventListener(REMOTE_EVENT, onRemote);
+    };
+  }, [paper.id, persist]);
 
   useEffect(() => {
     document.title = `${title} · StaxSync`;
@@ -213,6 +243,7 @@ export function Reader({ paper, setLibrary }: Props) {
     const count = pdfViewerRef.current?.pagesCount ?? 0;
     for (let i = 0; i < count; i++) drawPage(i);
   };
+  drawAllRef.current = drawAll;
 
   const pageLabel = useCallback((index: number) => labelsRef.current?.[index] ?? String(index + 1), []);
 

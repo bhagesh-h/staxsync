@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { useApp } from "../app-context";
 import { clearSession, isRemembered, storeSession, storeVault } from "../lib/connection";
 import { GitHubClient, GitHubError } from "../lib/github";
+import { clearSyncState } from "../lib/sync";
 import { openVault, passphraseProblem, REPO_PATTERN, sealVault, vaultToParam, type VaultFile, type VaultSecrets } from "../lib/vault";
 
 interface Props {
@@ -115,6 +116,7 @@ export function ConnectPanel({ vault, secrets, onVault, onSecrets, onClose, chil
   };
 
   const disconnect = () => {
+    if (secrets) clearSyncState(secrets.repo);
     clearSession();
     storeVault(null);
     onSecrets(null);

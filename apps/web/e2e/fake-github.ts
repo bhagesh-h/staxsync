@@ -100,7 +100,8 @@ export class FakeGitHub {
     if (path === "/git/ref/heads/main" && req.method() === "GET") {
       if (!this.head) return reply(409, { message: "Git Repository is empty." });
       const etag = `"${this.head}"`;
-      if (req.headers()["if-none-match"] === etag) return route.fulfill({ status: 304, headers: { ...cors, ETag: etag } });
+      // Real GitHub answers 304 for a matching If-None-Match; Playwright can't fulfil a 304 in every
+      // engine, so the fake always answers 200 (the client handles both; unit tests cover 304).
       return reply(200, { object: { sha: this.head } }, { ETag: etag });
     }
 

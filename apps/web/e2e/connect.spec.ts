@@ -9,7 +9,7 @@ test.describe("connect and unlock", () => {
     await connect(page, fake);
     const panel = page.getByTestId("connect-panel");
     await expect(panel).toContainText(`Library: ${fake.repo}`, { timeout: 30_000 });
-    await expect(page.getByRole("banner").getByRole("button", { name: "Connected" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("button", { name: /^(Saved|Saving…|Connected)$/ })).toBeVisible();
 
     // Neither the token nor the passphrase is stored in readable form.
     const stored = await page.evaluate(() => localStorage.getItem("staxsync.vault") ?? "");
@@ -19,9 +19,9 @@ test.describe("connect and unlock", () => {
 
     // Survives a reload in the same tab.
     await page.reload();
-    await expect(page.getByRole("banner").getByRole("button", { name: "Connected" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("button", { name: /^(Saved|Saving…|Connected)$/ })).toBeVisible();
 
-    await page.getByRole("banner").getByRole("button", { name: "Connected" }).click();
+    await page.getByRole("banner").getByRole("button", { name: /^(Saved|Saving…|Connected)$/ }).click();
     await panel.getByRole("button", { name: "Lock", exact: true }).click();
     await expect(panel.getByRole("button", { name: "Unlock", exact: true })).toBeVisible();
     await expect(page.getByRole("banner").getByRole("button", { name: "Unlock" })).toBeVisible();

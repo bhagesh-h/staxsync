@@ -52,6 +52,14 @@ Put the PDFs you want to read in a `test/` folder at the repository root (it is 
 - **Lock** forgets the token on this device; **Unlock** asks for the passphrase again. **Remember this device** skips the passphrase until you lock.
 - **Copy unlock link** or **Download vault.json** to unlock on another device with the same passphrase.
 
+**Sync (GitHub)**
+- Once connected, tags, reading status, highlights, comments, ink and paper notes are saved to your data repository as plain files: `tags.json`, `papers/<id>.json`, `annotations/<id>.json`, `notes/<id>.md`.
+- Saves 4 seconds after your last change (at most one commit every 10 seconds), and when you switch away from the tab.
+- Checks for changes from other devices every 3 seconds while the tab is in front (every 15 seconds when visible but not focused, not at all when hidden). Open papers update in place.
+- Edits from two devices at once are merged: both highlights are kept, tags added on either side are kept, and if both devices edit the same note, both versions are kept.
+- The header shows **Saved**, **Saving…**, **2 not saved** or **Offline**. Closing the tab with unsaved changes asks first.
+- Reading position is not synced yet. PDFs stay where they are until Google Drive is added.
+
 **Keyboard**: `W` `S` or `↑` `↓` scroll, `A` `D` or `←` `→` previous/next page, `H` highlight, `1`–`4` red/green/blue/yellow highlight, `U` underline, `C` comment, `V` select, `R` area, `N` note, `P` pen, `E` eraser, `Ctrl/⌘ Z` undo, `Ctrl/⌘ Shift Z` redo, `Ctrl/⌘ F` find, `F` read mode, `L` annotations, `O` outline, `+` `−` `0` zoom, `Delete` remove the selected annotation, `Esc` close. `Ctrl/⌘ K` lists every command.
 
 ## Develop and test
@@ -74,7 +82,8 @@ The [`Dockerfile`](Dockerfile) builds one image with Node.js, the Playwright bro
 
 ```
 apps/web/              the website (React + Vite + pdf.js)
-  src/lib/             pure logic: types, library and tag filter, geometry, history, commands, storage
+  src/lib/             pure logic: types, library and tag filter, geometry, history, commands, storage,
+                       vault (passphrase encryption), GitHub client, sync engine and merge rules
   src/pdf/             pdf.js loading, metadata, text selection → PDF coordinates, annotation overlay
   src/components/      Library, Reader, annotation popover and panel, outline, command palette
   e2e/                 browser tests
