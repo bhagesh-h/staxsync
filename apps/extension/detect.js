@@ -42,6 +42,7 @@ export function detectPaper() {
     journal: "",
     doi: "",
     pdfUrl: isPdf ? location.href : "",
+    pdfUrls: isPdf ? [location.href] : [],
     source: "",
   };
   if (isPdf) {
@@ -105,12 +106,25 @@ export function detectPaper() {
     info.doi = cleanDoi(link ? link.getAttribute("href") : "") || cleanDoi((document.body && document.body.innerText ? document.body.innerText : "").slice(0, 5000));
   }
 
-  // A "Download PDF" link when the page didn't name its PDF.
-  if (!info.pdfUrl) {
-    const link = document.querySelector('a[href$=".pdf"], link[type="application/pdf"]') ||
-      [...document.querySelectorAll("a[href]")].find((a) => /^\s*(download\s+)?pdf\s*$/i.test(a.textContent || ""));
-    if (link) info.pdfUrl = abs(link.getAttribute("href"));
+  // Every likely PDF link, best first. Publishers' own tags are sometimes stale (Springer's
+  // citation_pdf_url can 404 while its "Download PDF" button works), so the extension tries
+  // them in order until one returns a real PDF. Supplementary files are skipped.
+  const supplementary = /esm|moesm|supplement|suppl_|additional[\s_-]?file|appendix/i;
+  const candidates = [];
+  const add = (href) => {
+    const u = abs(href);
+    if (u && /^https?:/.test(u) && !supplementary.test(u) && !candidates.includes(u)) candidates.push(u);
+  };
+  add(info.pdfUrl);
+  const label = (a) => `${a.textContent || ""} ${a.getAttribute("aria-label") || ""} ${a.getAttribute("title") || ""}`;
+  for (const a of document.querySelectorAll("a[href]")) {
+    if (/\b(download|view|full[\s-]?text|article)\b[^.]{0,20}\bpdf\b|^\s*pdf\s*$/i.test(label(a)) && !supplementary.test(label(a))) add(a.getAttribute("href"));
   }
+  const typed = document.querySelector('link[type="application/pdf"]');
+  if (typed) add(typed.getAttribute("href"));
+  for (const a of document.querySelectorAll('a[href$=".pdf"], a[href*="/pdf/"]')) add(a.getAttribute("href"));
+  info.pdfUrls = candidates.slice(0, 5);
+  info.pdfUrl = info.pdfUrls[0] || "";
 
   if (!info.title) info.title = clean(first("og:title") || document.title);
   const year = /\b(1[5-9]\d\d|20\d\d)\b/.exec(dcDate || "");

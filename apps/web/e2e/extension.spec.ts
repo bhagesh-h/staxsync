@@ -34,6 +34,18 @@ async function publisher(context: BrowserContext) {
     if (p === "/articles/open") return route.fulfill({ contentType: "text/html", body: page("/articles/open.pdf") });
     if (p === "/articles/open.pdf") return route.fulfill({ contentType: "application/pdf", body: PDF });
     if (p === "/articles/locked") return route.fulfill({ contentType: "text/html", body: page("/articles/locked.pdf") });
+    // Like Springer: citation_pdf_url is a dead link, the page's "Download PDF" button works,
+    // and a supplementary PDF must not be taken for the article.
+    if (p === "/articles/stale")
+      return route.fulfill({
+        contentType: "text/html",
+        body: page("/content/pdf/stale.pdf").replace(
+          "</body>",
+          `<a href="https://static.example/esm/MOESM1_ESM.pdf">Additional file 1 (PDF 986 KB)</a><a href="/content/pdf/stale_reference.pdf">Download PDF</a></body>`,
+        ),
+      });
+    if (p === "/content/pdf/stale.pdf") return route.fulfill({ status: 404, body: "" });
+    if (p === "/content/pdf/stale_reference.pdf") return route.fulfill({ contentType: "application/pdf", body: PDF });
     // Publishers often answer 200 with a login page instead of the PDF.
     if (p === "/articles/locked.pdf") return route.fulfill({ contentType: "text/html", body: "<html><body>Please log in</body></html>" });
     return route.fulfill({ status: 404, body: "" });
@@ -116,6 +128,17 @@ test.describe("Chrome extension", () => {
     await expect(again.getByText("This paper already had a PDF; kept it.")).toBeVisible();
     expect(paperFiles(github).filter((p) => p.meta?.doi === DOI)).toHaveLength(1);
     expect(google.pdfs().filter((f) => f.appProperties.doi === DOI)).toHaveLength(1);
+    await context.close();
+  });
+
+  test("a dead citation_pdf_url falls back to the page's Download PDF link (Springer)", async () => {
+    const { context, worker, github, google } = await launch();
+    await openWebsite(context, github);
+    const popup = await popupFor(context, worker, "https://journal.example/articles/stale");
+    await expect(popup.getByTestId("found-pdf")).toHaveText("PDF found");
+    await popup.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(popup.getByTestId("capture-status")).toHaveText("Saved to library. PDF in Google Drive.", { timeout: 60_000 });
+    expect(google.pdfs().find((f) => f.appProperties.doi === DOI)!.bytes!.equals(PDF)).toBe(true);
     await context.close();
   });
 

@@ -144,6 +144,7 @@ const PDF_PROBLEMS = {
   "http 401": "No access to the PDF (the publisher refused). Log in through your institution or connect the VPN, then Retry.",
   "http 403": "No access to the PDF (the publisher refused). Log in through your institution or connect the VPN, then Retry.",
   "not a pdf": "The PDF link didn't return a PDF.",
+  "http 404": "The page's PDF links don't work (the publisher answered 404). Open the PDF yourself and save it from that tab, or use Upload PDF….",
   "too large": "The PDF is larger than 200 MB.",
   timeout: "The PDF download took too long.",
   insecure: "The PDF link isn't HTTPS.",
@@ -193,9 +194,20 @@ async function capturePage(tabId, info, tags, withPdf) {
     tags,
     via: info.isPdf ? "extension-pdf-tab" : "extension-page",
   };
-  if (withPdf && info.pdfUrl) {
-    const pdf = await tryFetchPdf(tabId, info.pdfUrl);
-    if (!pdf.ok) return { ok: false, problem: PDF_PROBLEMS[pdf.reason] || `Couldn't download the PDF (${pdf.reason}).` };
+  const urls = (Array.isArray(info.pdfUrls) && info.pdfUrls.length ? info.pdfUrls : [info.pdfUrl]).filter((u) => typeof u === "string" && u).slice(0, 5);
+  if (withPdf && urls.length) {
+    // Try each likely PDF link until one is a real PDF; explain the most useful failure.
+    let pdf = null;
+    const reasons = [];
+    for (const url of urls) {
+      pdf = await tryFetchPdf(tabId, url);
+      if (pdf.ok) break;
+      reasons.push(pdf.reason);
+    }
+    if (!pdf || !pdf.ok) {
+      const reason = ["login page", "http 401", "http 403"].find((r) => reasons.includes(r)) || reasons[reasons.length - 1] || "network";
+      return { ok: false, problem: PDF_PROBLEMS[reason] || `Couldn't download the PDF (${reason}).` };
+    }
     const c = await addCapture(record, pdf.base64, pdf.size);
     void deliver(c.id);
     return { ok: true, capture: publicView(c) };

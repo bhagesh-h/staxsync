@@ -28,7 +28,7 @@ The popup says exactly what happened: *Saved to library. PDF in Google Drive.*, 
 
 ## What it reads on a page
 
-In order: `citation_*` meta tags (most publishers), Dublin Core / PRISM / bepress tags, JSON-LD, known URL patterns (doi.org, arXiv), then a DOI link or DOI text near the top of the page. The PDF link comes from `citation_pdf_url`, the arXiv pattern, or a "Download PDF" link. On a PDF tab, the PDF itself is saved.
+In order: `citation_*` meta tags (most publishers), Dublin Core / PRISM / bepress tags, JSON-LD, known URL patterns (doi.org, arXiv), then a DOI link or DOI text near the top of the page. PDF links come from `citation_pdf_url`, the arXiv pattern, and the page's "Download PDF" buttons. The extension tries them in that order until one returns a real PDF (some publishers' tags are stale, e.g. Springer), and skips supplementary files. On a PDF tab, the PDF itself is saved.
 
 ## Permissions
 

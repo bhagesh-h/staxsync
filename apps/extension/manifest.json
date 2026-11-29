@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "StaxSync Capture",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Save the paper on the current page (DOI, metadata and PDF) to your StaxSync library.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1m5/4bWVAM7Mxa5NTs1sofbWwvQR22Y6V7ExHYyyndqOtwlIXfZ+g6I6roG/yTaEQvNnWe4J4oLdARiaJlNxZNTTFRbqBjoEPm01eMozZLBamydHOCjGM0xMCtiG8cGQBQOjUFcca5Qu5z9TsM+0vqVeKCuu6M9wtQMxyaJqJd2jGJBHGySDeETPKsI0uwdJ4hS6q1oBOwd9phF0KaXiLBDuz/KYMVtc5cgZIgDjBTgGPmxO7zanEAGqmvS17o5LF9KilPWO2NAS9JKu+WJuyFtRC4BnfnDqYsrftN2vK/uM00cjH6KHhgmD4nWhqJ9tbnrED5Jt4bHMWd9VG4P6+wIDAQAB",
   "minimum_chrome_version": "116",
