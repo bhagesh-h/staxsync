@@ -2,9 +2,12 @@
 
 A minimal research-paper reader for the web: read, highlight, comment, draw with a stylus, tag and organise PDFs. Ink on paper, set in Ubuntu, with orange navigation and four highlight colours.
 
-> **Status: MVP.** This version is the website reader only. It uses the example papers in [`test/`](test/) and keeps
-> annotations, notes and tags in the browser. Sign-in, GitHub/Google Drive sync and the Chrome capture extension
-> come later; this README grows with each part.
+> **Status: MVP.** The website reader works on its own with PDFs from a local `test/` folder and keeps annotations,
+> notes and tags in the browser. GitHub sync, Google Drive and the Chrome capture extension are being added; this
+> README grows with each part. What you need to create for them (token, OAuth client ID, …) is listed in
+> [docs/credentials.md](docs/credentials.md).
+
+**Website:** <https://bhagesh-h.github.io/staxsync/> (published from `main` by GitHub Actions once Pages is turned on).
 
 ## Try it
 
@@ -20,7 +23,7 @@ Then open <http://localhost:5173>. Without the helper script, the same in one li
 docker build -t staxsync-dev . && docker run --rm -it -p 5173:5173 --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work/repo staxsync-dev
 ```
 
-To read your own PDFs instead of the examples, put them in `test/` (or set `PAPERS_DIR` for the dev server).
+Put the PDFs you want to read in a `test/` folder at the repository root (it is not committed), or set `PAPERS_DIR` for the dev server.
 
 ## What works today
 
@@ -70,12 +73,14 @@ apps/web/              the website (React + Vite + pdf.js)
   src/pdf/             pdf.js loading, metadata, text selection → PDF coordinates, annotation overlay
   src/components/      Library, Reader, annotation popover and panel, outline, command palette
   e2e/                 browser tests
-test/                  example papers
+docs/                  setup guides (credentials)
+.github/workflows/     GitHub Pages deploy (builds in the dev container image)
+test/                  your local PDFs (not committed)
 Dockerfile, dev.sh     container-only development
 ```
 
-## Licences of the example papers
+## Licences
 
-The two papers in `test/` are open-access articles from *Nature Communications*, published under CC BY 4.0.
+The browser tests expect the two open-access *Nature Communications* articles (CC BY 4.0) used during development in `test/`.
 
 The Ubuntu and Ubuntu Mono fonts are bundled through Fontsource under the Ubuntu Font Licence 1.0.
