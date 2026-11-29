@@ -10,6 +10,9 @@ import { newId } from "../lib/ids";
 import { annotationsToMarkdown, kindLabel } from "../lib/markdown";
 import { loadPaper, loadPreference, savePaper, savePreference, type LibraryDoc } from "../lib/storage";
 import { FLUSH_EVENT, REMOTE_EVENT } from "../lib/use-sync";
+import { driveFileUrl } from "../lib/drive";
+import { googleToken } from "../lib/google";
+import { localPaper } from "../lib/local-papers";
 import type { Annotation, AnnotationKind, HighlightColor, InkPoint, InputKind, PaperRecord, ReadingPosition } from "../lib/types";
 import { metaFromPdf } from "../pdf/metadata";
 import { drawOverlay, type Preview } from "../pdf/overlay";
@@ -76,7 +79,8 @@ function download(name: string, text: string, type: string): void {
 }
 
 export function Reader({ paper, setLibrary }: Props) {
-  const { announce, theme, toggleTheme } = useApp();
+  const { announce, theme, toggleTheme, connection } = useApp();
+  const [needsGoogle, setNeedsGoogle] = useState(false);
   const initial = useMemo(() => loadPaper(paper.id), [paper.id]);
   const title = paper.meta?.title ?? paper.file;
 
@@ -441,8 +445,31 @@ export function Reader({ paper, setLibrary }: Props) {
         eventBus.on("updatefindmatchescount", (e: { matchesCount: { current: number; total: number } }) => showFind(undefined, e.matchesCount));
         eventBus.on("updatefindcontrolstate", (e: { state: number; matchesCount?: { current: number; total: number } }) => showFind(e.state, e.matchesCount));
 
-        task = lib.getDocument({ url: paperUrl(paper.file) });
-        const doc = await task.promise;
+        // The local papers folder first (when it has this file), then Google Drive.
+        const sources: ({ url: string; httpHeaders?: Record<string, string> } | "google")[] = [];
+        if (localPaper(paper.file) !== "no") sources.push({ url: paperUrl(paper.file) });
+        if (paper.pdf?.driveFileId) {
+          const token = googleToken();
+          sources.push(token ? { url: driveFileUrl(paper.pdf.driveFileId), httpHeaders: { Authorization: `Bearer ${token}` } } : "google");
+        }
+        let doc: PDFDocumentProxy | null = null;
+        let lastError: unknown = new Error(paper.pdf ? "the PDF couldn't be loaded" : "this paper has no PDF yet");
+        for (const source of sources) {
+          if (source === "google") {
+            setNeedsGoogle(true);
+            lastError = new Error("sign in to Google Drive to open it");
+            break;
+          }
+          try {
+            task = lib.getDocument(source);
+            doc = await task.promise;
+            break;
+          } catch (e) {
+            if (cancelled) return;
+            lastError = e;
+          }
+        }
+        if (!doc) throw lastError;
         if (cancelled) return;
         pdfViewer.setDocument(doc);
         linkService.setDocument(doc, null);
@@ -1072,7 +1099,17 @@ export function Reader({ paper, setLibrary }: Props) {
             <div ref={viewerDivRef} className="pdfViewer" />
           </div>
           {status === "loading" && <p className="status">Opening…</p>}
-          {status === "error" && <p className="status">Couldn't open this PDF: {error}</p>}
+          {status === "error" && (
+            <div className="status">
+              <p>Couldn't open this PDF: {error}</p>
+              {needsGoogle && connection.google.available && (
+                <button className="btn" onClick={connection.google.signIn}>
+                  Sign in to Google Drive
+                </button>
+              )}
+              {needsGoogle && !connection.google.available && <p className="meta">Unlock your library and add a Google client ID to read PDFs from Google Drive.</p>}
+            </div>
+          )}
           {readMode && (
             <>
               <button className="btn btn-nav read-mode-exit" onClick={() => setReadMode(false)}>

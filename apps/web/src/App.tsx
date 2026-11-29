@@ -5,6 +5,9 @@ import { ConnectPanel } from "./components/ConnectPanel";
 import { Library } from "./components/Library";
 import { Reader } from "./components/Reader";
 import { CommandRegistry } from "./lib/commands";
+import { DriveClient, DriveError } from "./lib/drive";
+import { papersToUpload, uploadPdfs } from "./lib/drive-upload";
+import { forgetGoogleToken, googleToken, startGoogleSignIn, type GoogleRedirect } from "./lib/google";
 import { fetchPublishedVault, loadSession, loadStoredVault, storeVault } from "./lib/connection";
 import { syncLabel, useSync } from "./lib/use-sync";
 import { vaultFromParam, type VaultFile, type VaultSecrets } from "./lib/vault";
@@ -33,7 +36,7 @@ function initialTheme(): "light" | "dark" {
   return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-export function App() {
+export function App({ googleReturn = null }: { googleReturn?: GoogleRedirect | null }) {
   const registry = useMemo(() => new CommandRegistry(), []);
   const [route, setRoute] = useState<Route>(parseHash);
   const [library, setLibraryState] = useState<LibraryDoc>(loadLibrary);
@@ -43,7 +46,16 @@ export function App() {
   const [linkVault] = useState(takeVaultFromHash);
   const [vault, setVault] = useState<VaultFile | null>(() => linkVault ?? loadStoredVault());
   const [secrets, setSecrets] = useState<VaultSecrets | null>(() => (linkVault ? null : loadSession()));
-  const [connectOpen, setConnectOpen] = useState(linkVault !== null);
+  const [connectOpen, setConnectOpen] = useState(linkVault !== null || googleReturn?.ok === false);
+  const [googleSignedIn, setGoogleSignedIn] = useState(() => googleToken() !== null);
+  const [driveNote, setDriveNote] = useState<string | null>(googleReturn && !googleReturn.ok ? googleReturn.error : null);
+  const [uploading, setUploading] = useState(false);
+
+  // Tokens last about an hour; notice when this one has run out.
+  useEffect(() => {
+    const t = window.setInterval(() => setGoogleSignedIn(googleToken() !== null), 30_000);
+    return () => window.clearInterval(t);
+  }, []);
 
   // A vault.json published with the website lets a new device unlock with just the passphrase.
   useEffect(() => {
@@ -111,12 +123,48 @@ export function App() {
   const reloadLibrary = useCallback(() => setLibraryState(loadLibrary()), []);
   const { status: syncStatus, syncNow } = useSync(secrets, reloadLibrary);
 
+  const clientId = secrets?.googleClientId;
+  const signInGoogle = useCallback(() => {
+    if (clientId) startGoogleSignIn(clientId);
+  }, [clientId]);
+
+  const uploadToDrive = useCallback(async () => {
+    const token = googleToken();
+    if (!token) return setGoogleSignedIn(false);
+    const todo = papersToUpload(Object.values(loadLibrary().papers));
+    if (todo.length === 0) return setDriveNote("Every PDF is already in Google Drive.");
+    setUploading(true);
+    try {
+      const r = await uploadPdfs(
+        todo,
+        new DriveClient(token),
+        (paperId, pdf) =>
+          setLibrary((doc) => {
+            const p = doc.papers[paperId];
+            return p ? { ...doc, papers: { ...doc.papers, [paperId]: { ...p, pdf } } } : doc;
+          }),
+        (done, total) => setDriveNote(`Uploading ${Math.min(done + 1, total)} of ${total}…`),
+      );
+      setDriveNote(r.failed.length ? `Uploaded ${r.uploaded}. Couldn't upload: ${r.failed.join(", ")}.` : `Uploaded ${r.uploaded} ${r.uploaded === 1 ? "PDF" : "PDFs"} to Google Drive.`);
+      announce("Upload finished");
+    } catch (e) {
+      if (e instanceof DriveError && e.status === 401) {
+        forgetGoogleToken();
+        setGoogleSignedIn(false);
+      }
+      setDriveNote(e instanceof Error ? e.message : "Upload failed.");
+    } finally {
+      setUploading(false);
+    }
+  }, [setLibrary, announce]);
+
   const connection: Connection = useMemo(() => {
     const open = () => setConnectOpen(true);
-    if (secrets) return { state: "unlocked", repo: secrets.repo, label: syncLabel(syncStatus), open };
-    if (vault) return { state: "locked", label: "Unlock", open };
-    return { state: "none", label: "Connect", open };
-  }, [secrets, vault, syncStatus]);
+    const google = { available: Boolean(clientId), signedIn: googleSignedIn, signIn: signInGoogle };
+    if (secrets) return { state: "unlocked", repo: secrets.repo, label: syncLabel(syncStatus), open, google };
+    if (vault) return { state: "locked", label: "Unlock", open, google };
+    return { state: "none", label: "Connect", open, google };
+  }, [secrets, vault, syncStatus, clientId, googleSignedIn, signInGoogle]);
 
   const services: AppServices = useMemo(
     () => ({ registry, announce, theme, toggleTheme, connection }),
@@ -144,6 +192,27 @@ export function App() {
               Sync now
             </button>
           </div>
+          {clientId ? (
+            <div className="row" data-testid="drive-section">
+              <span>Google Drive: {googleSignedIn ? "signed in" : "not signed in"}</span>
+              {googleSignedIn ? (
+                <button className="btn" type="button" onClick={() => void uploadToDrive()} disabled={uploading}>
+                  Upload PDFs to Drive
+                </button>
+              ) : (
+                <button className="btn" type="button" onClick={signInGoogle}>
+                  Sign in to Google Drive
+                </button>
+              )}
+            </div>
+          ) : (
+            <p className="meta">To keep PDFs in Google Drive, choose Change settings and add a Google client ID.</p>
+          )}
+          {driveNote && (
+            <p className="meta" role="status" data-testid="drive-note">
+              {driveNote}
+            </p>
+          )}
         </ConnectPanel>
       )}
       <div className="visually-hidden" aria-live="polite" role="status">

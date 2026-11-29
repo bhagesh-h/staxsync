@@ -17,6 +17,14 @@ export interface Connection {
   /** One short word or phrase for the header button. */
   label: string;
   open: () => void;
+  google: GoogleDrive;
+}
+
+export interface GoogleDrive {
+  /** A Google client ID is set up for this library. */
+  available: boolean;
+  signedIn: boolean;
+  signIn: () => void;
 }
 
 export const AppContext = createContext<AppServices | null>(null);

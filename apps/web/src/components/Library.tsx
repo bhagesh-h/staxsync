@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp, useCommands } from "../app-context";
 import type { Command } from "../lib/commands";
 import { paperIdForFile } from "../lib/ids";
+import { setLocalPapers } from "../lib/local-papers";
 import {
   addTagToPaper,
   cycleTagFilter,
@@ -76,6 +77,7 @@ export function Library({ library, setLibrary, missingPaper }: Props) {
         const body = (await res.json()) as { papers?: IndexedFile[] };
         const files = Array.isArray(body.papers) ? body.papers : [];
         if (cancelled) return;
+        setLocalPapers(files.map((f) => f.file));
         const now = new Date().toISOString();
         // The state update lands on the next render, so work from the merged copy here.
         const merged = mergeIndex(libraryRef.current, files, now);

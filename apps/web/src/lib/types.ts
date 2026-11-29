@@ -62,6 +62,12 @@ export interface PaperMeta {
   pages: number;
 }
 
+/** Where the paper's PDF is stored in Google Drive. */
+export interface PaperPdf {
+  driveFileId: string;
+  size: number;
+}
+
 export interface PaperRecord {
   id: string;
   file: string;
@@ -73,6 +79,7 @@ export interface PaperRecord {
   meta?: PaperMeta;
   /** `file:size` the metadata was read from, so a changed file is read again. */
   metaKey?: string;
+  pdf?: PaperPdf;
 }
 
 export interface Tag {

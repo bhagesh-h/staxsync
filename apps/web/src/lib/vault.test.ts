@@ -67,3 +67,18 @@ describe("GitHub client", () => {
     expect(seen).toEqual(['"e1"', null, null]);
   });
 });
+
+describe("Google Drive client", () => {
+  it("names PDFs readably and escapes search values", async () => {
+    const { DriveClient, drivePdfName } = await import("./drive");
+    expect(drivePdfName({ title: "A/B: test?", authors: ["Ada Lovelace"], year: 1843 }, "x.pdf")).toBe("1843 - Lovelace - A B test.pdf");
+    expect(drivePdfName(undefined, "x.pdf")).toBe("x.pdf");
+    const urls: string[] = [];
+    const fetchImpl = (async (url: string) => {
+      urls.push(url);
+      return new Response(JSON.stringify({ files: [] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    await new DriveClient("t", fetchImpl).findPaperPdf("p_it's");
+    expect(new URL(urls[0]!).searchParams.get("q")).toBe("appProperties has { key='paperId' and value='p_it\\'s' } and trashed=false");
+  });
+});

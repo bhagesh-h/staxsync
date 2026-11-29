@@ -58,7 +58,8 @@ export function ConnectPanel({ vault, secrets, onVault, onSecrets, onClose, chil
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const repo = String(form.get("repo") ?? "").trim();
-    const githubToken = String(form.get("token") ?? "").trim();
+    // Changing settings while connected: an empty token field keeps the current token.
+    const githubToken = String(form.get("token") ?? "").trim() || secrets?.githubToken || "";
     const googleClientId = String(form.get("google") ?? "").trim();
     const passphrase = String(form.get("passphrase") ?? "");
     const confirm = String(form.get("confirm") ?? "");
@@ -167,15 +168,23 @@ export function ConnectPanel({ vault, secrets, onVault, onSecrets, onClose, chil
             </p>
             <label>
               <span>Repository</span>
-              <input className="field" name="repo" placeholder="owner/staxsync-library" autoComplete="username" spellCheck={false} required />
+              <input className="field" name="repo" placeholder="owner/staxsync-library" autoComplete="username" spellCheck={false} required defaultValue={secrets?.repo} />
             </label>
             <label>
               <span>GitHub token</span>
-              <input className="field" name="token" type="password" placeholder="github_pat_…" autoComplete="off" spellCheck={false} required />
+              <input
+                className="field"
+                name="token"
+                type="password"
+                placeholder={secrets ? "Leave empty to keep the current token" : "github_pat_…"}
+                autoComplete="off"
+                spellCheck={false}
+                required={!secrets}
+              />
             </label>
             <label>
               <span>Google client ID (optional)</span>
-              <input className="field" name="google" placeholder="….apps.googleusercontent.com" autoComplete="off" spellCheck={false} />
+              <input className="field" name="google" placeholder="….apps.googleusercontent.com" autoComplete="off" spellCheck={false} defaultValue={secrets?.googleClientId} />
             </label>
             <label>
               <span>Passphrase</span>
@@ -190,10 +199,16 @@ export function ConnectPanel({ vault, secrets, onVault, onSecrets, onClose, chil
               <button className="btn" type="submit" disabled={busy !== null}>
                 Connect
               </button>
-              {vault && (
-                <button className="btn" type="button" onClick={() => setMode("unlock")}>
-                  Unlock instead
+              {secrets ? (
+                <button className="btn" type="button" onClick={() => setMode("connected")}>
+                  Cancel
                 </button>
+              ) : (
+                vault && (
+                  <button className="btn" type="button" onClick={() => setMode("unlock")}>
+                    Unlock instead
+                  </button>
+                )
               )}
             </div>
           </form>
@@ -237,6 +252,9 @@ export function ConnectPanel({ vault, secrets, onVault, onSecrets, onClose, chil
                   </button>
                 </>
               )}
+              <button className="btn" type="button" onClick={() => setMode("setup")}>
+                Change settings
+              </button>
               <span style={{ flex: 1 }} />
               <button className="btn" type="button" onClick={lock}>
                 Lock

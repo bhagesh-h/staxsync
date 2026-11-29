@@ -58,7 +58,13 @@ Put the PDFs you want to read in a `test/` folder at the repository root (it is 
 - Checks for changes from other devices every 3 seconds while the tab is in front (every 15 seconds when visible but not focused, not at all when hidden). Open papers update in place.
 - Edits from two devices at once are merged: both highlights are kept, tags added on either side are kept, and if both devices edit the same note, both versions are kept.
 - The header shows **Saved**, **Saving…**, **2 not saved** or **Offline**. Closing the tab with unsaved changes asks first.
-- Reading position is not synced yet. PDFs stay where they are until Google Drive is added.
+- Reading position is not synced yet.
+
+**PDFs (Google Drive)**
+- Add your Google client ID when you connect (or later with **Change settings**), then **Sign in to Google Drive**. The page goes to Google and comes back; no password or secret is stored.
+- **Upload PDFs to Drive** copies the PDFs from your local folder to `StaxSync/papers/` in your Drive, named like `2022 - Uddin - Clonal hematopoiesis….pdf`. The paper record in GitHub notes the Drive file, so every device can open it. Running it again does not upload twice.
+- On a device without the local folder, papers open straight from Drive. If the Google sign-in has run out (after about an hour), the reader shows a **Sign in to Google Drive** button.
+- StaxSync only sees files it created in your Drive (`drive.file` access).
 
 **Keyboard**: `W` `S` or `↑` `↓` scroll, `A` `D` or `←` `→` previous/next page, `H` highlight, `1`–`4` red/green/blue/yellow highlight, `U` underline, `C` comment, `V` select, `R` area, `N` note, `P` pen, `E` eraser, `Ctrl/⌘ Z` undo, `Ctrl/⌘ Shift Z` redo, `Ctrl/⌘ F` find, `F` read mode, `L` annotations, `O` outline, `+` `−` `0` zoom, `Delete` remove the selected annotation, `Esc` close. `Ctrl/⌘ K` lists every command.
 
@@ -83,7 +89,8 @@ The [`Dockerfile`](Dockerfile) builds one image with Node.js, the Playwright bro
 ```
 apps/web/              the website (React + Vite + pdf.js)
   src/lib/             pure logic: types, library and tag filter, geometry, history, commands, storage,
-                       vault (passphrase encryption), GitHub client, sync engine and merge rules
+                       vault (passphrase encryption), GitHub client, sync engine and merge rules,
+                       Google sign-in and Drive client
   src/pdf/             pdf.js loading, metadata, text selection → PDF coordinates, annotation overlay
   src/components/      Library, Reader, annotation popover and panel, outline, command palette
   e2e/                 browser tests

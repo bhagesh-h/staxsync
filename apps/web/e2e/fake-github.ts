@@ -169,11 +169,12 @@ export class FakeGitHub {
 export const PASSPHRASE = "correct horse battery staple ok";
 
 /** Fills in the Connect form and waits until the library is connected. */
-export async function connect(page: Page, fake: FakeGitHub, opts: { remember?: boolean; token?: string } = {}): Promise<void> {
+export async function connect(page: Page, fake: FakeGitHub, opts: { remember?: boolean; token?: string; googleClientId?: string } = {}): Promise<void> {
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   const panel = page.getByTestId("connect-panel");
   await panel.getByLabel("Repository").fill(fake.repo);
   await panel.getByLabel("GitHub token").fill(opts.token ?? fake.token);
+  if (opts.googleClientId) await panel.getByLabel("Google client ID (optional)").fill(opts.googleClientId);
   await panel.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
   await panel.getByLabel("Passphrase again").fill(PASSPHRASE);
   if (opts.remember) await panel.getByLabel("Remember this device").check();
