@@ -66,6 +66,7 @@ export interface PaperMeta {
 export interface PaperPdf {
   driveFileId: string;
   size: number;
+  sha256?: string;
 }
 
 export interface PaperRecord {

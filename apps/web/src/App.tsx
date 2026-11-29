@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppContext, type AppServices, type Connection } from "./app-context";
 import { CommandPalette } from "./components/CommandPalette";
 import { ConnectPanel } from "./components/ConnectPanel";
@@ -9,6 +9,7 @@ import { DriveClient, DriveError } from "./lib/drive";
 import { papersToUpload, uploadPdfs } from "./lib/drive-upload";
 import { forgetGoogleToken, googleToken, startGoogleSignIn, type GoogleRedirect } from "./lib/google";
 import { fetchPublishedVault, loadSession, loadStoredVault, storeVault } from "./lib/connection";
+import { useCapture } from "./lib/use-capture";
 import { syncLabel, useSync } from "./lib/use-sync";
 import { vaultFromParam, type VaultFile, type VaultSecrets } from "./lib/vault";
 import { loadLibrary, loadPreference, saveLibrary, savePreference, type LibraryDoc } from "./lib/storage";
@@ -80,12 +81,16 @@ export function App({ googleReturn = null }: { googleReturn?: GoogleRedirect | n
     savePreference("theme", theme);
   }, [theme]);
 
+  // Updates apply to storage at once (not on React's next render), so sync and capture code
+  // that runs right after an update sees it.
+  const libraryRef = useRef(library);
   const setLibrary = useCallback((update: (doc: LibraryDoc) => LibraryDoc) => {
-    setLibraryState((prev) => {
-      const next = update(prev);
-      if (next !== prev) saveLibrary(next);
-      return next;
-    });
+    const prev = libraryRef.current;
+    const next = update(prev);
+    if (next === prev) return;
+    libraryRef.current = next;
+    saveLibrary(next);
+    setLibraryState(next);
   }, []);
 
   const announce = useCallback((text: string) => {
@@ -120,7 +125,10 @@ export function App({ googleReturn = null }: { googleReturn?: GoogleRedirect | n
     return () => window.removeEventListener("keydown", onKey);
   }, [registry]);
 
-  const reloadLibrary = useCallback(() => setLibraryState(loadLibrary()), []);
+  const reloadLibrary = useCallback(() => {
+    libraryRef.current = loadLibrary();
+    setLibraryState(libraryRef.current);
+  }, []);
   const { status: syncStatus, syncNow } = useSync(secrets, reloadLibrary);
 
   const clientId = secrets?.googleClientId;
@@ -157,6 +165,15 @@ export function App({ googleReturn = null }: { googleReturn?: GoogleRedirect | n
       setUploading(false);
     }
   }, [setLibrary, announce]);
+
+  useCapture({
+    unlocked: secrets !== null,
+    driveReady: googleSignedIn,
+    getLibrary: () => libraryRef.current,
+    setLibrary,
+    syncNow,
+    announce,
+  });
 
   const connection: Connection = useMemo(() => {
     const open = () => setConnectOpen(true);

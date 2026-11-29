@@ -38,16 +38,21 @@ export function metaFromPdf(info: InfoDict, firstPageText: string, pages: number
   };
 }
 
-export async function readPaperMeta(file: string): Promise<PaperMeta> {
+export function readPaperMeta(file: string): Promise<PaperMeta> {
+  return readPdfMeta({ url: paperUrl(file), disableAutoFetch: true, disableStream: false }, file.replace(/\.pdf$/i, ""));
+}
+
+/** Metadata from a PDF given by URL or bytes (bytes are copied: pdf.js takes ownership). */
+export async function readPdfMeta(source: { url: string; disableAutoFetch?: boolean; disableStream?: boolean } | { data: Uint8Array }, fallbackTitle: string): Promise<PaperMeta> {
   const { lib } = await loadPdfjs();
-  const task = lib.getDocument({ url: paperUrl(file), disableAutoFetch: true, disableStream: false });
+  const task = lib.getDocument("data" in source ? { data: source.data.slice() } : source);
   const doc = await task.promise;
   try {
     const { info } = await doc.getMetadata();
     const page = await doc.getPage(1);
     const content = await page.getTextContent();
     const text = content.items.map((i) => ("str" in i ? i.str : "")).join(" ");
-    return metaFromPdf(info as InfoDict, text, doc.numPages, file.replace(/\.pdf$/i, ""));
+    return metaFromPdf(info as InfoDict, text, doc.numPages, fallbackTitle);
   } finally {
     await doc.destroy();
   }

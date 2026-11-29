@@ -1,0 +1,101 @@
+/* Same look as the website: ink on paper, orange actions, no motion. */
+:root {
+  --fg: #1a1a1a;
+  --bg: #f6f3ec;
+  --muted: #8a8478;
+  --accent: #c2410c;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #ece8df;
+    --bg: #141311;
+    --muted: #8f897d;
+    --accent: #ff8c42;
+  }
+}
+* {
+  box-sizing: border-box;
+  transition: none !important;
+  animation: none !important;
+}
+body {
+  margin: 0;
+  padding: 12px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.4 Ubuntu, system-ui, sans-serif;
+}
+body.popup {
+  width: 360px;
+}
+h1 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+p {
+  margin: 0 0 8px;
+}
+.meta {
+  color: var(--muted);
+}
+.mono {
+  font-family: "Ubuntu Mono", ui-monospace, monospace;
+}
+label {
+  display: block;
+  margin: 8px 0 4px;
+}
+input[type="text"],
+input[type="url"] {
+  width: 100%;
+  padding: 6px 8px;
+  font: inherit;
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+}
+input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+button {
+  padding: 6px 8px;
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+button:focus-visible {
+  outline: 1px solid var(--accent);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+.problem {
+  color: var(--accent);
+}
+ul.steps {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+ul.steps li {
+  padding: 2px 0;
+}
+footer {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--muted);
+}

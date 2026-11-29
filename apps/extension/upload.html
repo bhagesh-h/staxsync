@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Upload PDFs to StaxSync</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main style="max-width: 640px">
+      <h1>Upload PDFs to StaxSync</h1>
+      <p class="meta">Pick PDFs from your computer. The open StaxSync tab reads their title, authors and DOI from the PDF and saves them to your library and Google Drive.</p>
+      <label for="files">PDF files</label>
+      <input id="files" type="file" accept="application/pdf,.pdf" multiple />
+      <label for="tags">Tags (comma-separated)</label>
+      <input id="tags" type="text" autocomplete="off" />
+      <div class="row"><button id="send" type="button">Upload</button></div>
+      <ul id="list" class="steps" aria-live="polite"></ul>
+    </main>
+    <script type="module" src="upload.js"></script>
+  </body>
+</html>

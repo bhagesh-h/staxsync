@@ -19,10 +19,12 @@ export default defineConfig({
     timeout: 120_000,
   },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
-    { name: "webkit", use: { ...devices["Desktop Safari"] } },
-    { name: "ipad", use: { ...devices["iPad Pro 11"] } },
-    { name: "phone", use: { ...devices["Pixel 7"] } },
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /extension\.spec/ },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] }, testIgnore: /extension\.spec/ },
+    { name: "webkit", use: { ...devices["Desktop Safari"] }, testIgnore: /extension\.spec/ },
+    { name: "ipad", use: { ...devices["iPad Pro 11"] }, testIgnore: /extension\.spec/ },
+    { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: /extension\.spec/ },
+    // The Chrome extension, loaded unpacked into Chromium (extensions are desktop Chrome only).
+    { name: "extension", testMatch: /extension\.spec/ },
   ],
 });

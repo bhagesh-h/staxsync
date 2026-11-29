@@ -66,6 +66,11 @@ Put the PDFs you want to read in a `test/` folder at the repository root (it is 
 - On a device without the local folder, papers open straight from Drive. If the Google sign-in has run out (after about an hour), the reader shows a **Sign in to Google Drive** button.
 - StaxSync only sees files it created in your Drive (`drive.file` access).
 
+**Capture (Chrome extension)**
+- `apps/extension`: load it unpacked in desktop Chrome ([how](apps/extension/README.md)). Click it on a paper's page to save the title, authors, DOI and PDF; the open StaxSync tab saves them to GitHub and Drive and the paper shows up at once.
+- Works with institutional logins (Uni-ID / VPN): the PDF is downloaded inside the publisher's page. If the publisher sends a login page, the popup says so and offers Retry or Save without PDF.
+- Upload PDFs from your computer through the extension's **Upload PDF…** page. A paper saved twice is matched by DOI and not duplicated.
+
 **Keyboard**: `W` `S` or `↑` `↓` scroll, `A` `D` or `←` `→` previous/next page, `H` highlight, `1`–`4` red/green/blue/yellow highlight, `U` underline, `C` comment, `V` select, `R` area, `N` note, `P` pen, `E` eraser, `Ctrl/⌘ Z` undo, `Ctrl/⌘ Shift Z` redo, `Ctrl/⌘ F` find, `F` read mode, `L` annotations, `O` outline, `+` `−` `0` zoom, `Delete` remove the selected annotation, `Esc` close. `Ctrl/⌘ K` lists every command.
 
 ## Develop and test
@@ -76,7 +81,7 @@ Put the PDFs you want to read in a `test/` folder at the repository root (it is 
 | `./dev.sh test` | Unit tests (Vitest) |
 | `./dev.sh typecheck` | TypeScript check |
 | `./dev.sh build` | Production build in `apps/web/dist` (includes the example papers) |
-| `./dev.sh e2e` | Browser tests in Chromium, Firefox, WebKit, an iPad and a phone (Playwright) |
+| `./dev.sh e2e` | Browser tests in Chromium, Firefox, WebKit, an iPad and a phone, plus the extension in Chromium (Playwright) |
 | `./dev.sh check` | All of the above |
 | `./dev.sh lock` | Update `apps/web/package-lock.json` after changing `package.json` |
 | `./dev.sh shell` | A shell inside the dev container |
@@ -87,6 +92,7 @@ The [`Dockerfile`](Dockerfile) builds one image with Node.js, the Playwright bro
 ## Layout
 
 ```
+apps/extension/        Chrome extension for capturing papers (plain JavaScript, no build step)
 apps/web/              the website (React + Vite + pdf.js)
   src/lib/             pure logic: types, library and tag filter, geometry, history, commands, storage,
                        vault (passphrase encryption), GitHub client, sync engine and merge rules,

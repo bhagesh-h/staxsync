@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Save to StaxSync</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="popup">
+    <main id="app"><p class="meta">Looking at this page…</p></main>
+    <footer>
+      <p class="meta">Website: <span id="site" class="mono"></span> <button id="change-site" type="button">Change</button></p>
+      <form id="site-form" hidden>
+        <label for="site-url">StaxSync website address</label>
+        <input id="site-url" type="url" required />
+        <div class="row"><button type="submit">Save address</button></div>
+      </form>
+      <div class="row"><button id="upload" type="button">Upload PDF…</button></div>
+    </footer>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>
